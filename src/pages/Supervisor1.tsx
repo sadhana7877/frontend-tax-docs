@@ -128,9 +128,9 @@ const Supervisor1 = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <FileText className="h-5 w-5" />
-              Assigned Records
+              My Assigned Records
             </CardTitle>
-            <CardDescription>Review and approve audit documents</CardDescription>
+            <CardDescription>Review and approve audit documents assigned to you</CardDescription>
           </CardHeader>
           <CardContent>
             {myRecords.length === 0 ? (
@@ -173,6 +173,61 @@ const Supervisor1 = () => {
                           <Button size="sm" variant="outline" onClick={() => openReviewDialog(record)}>
                             View Details
                           </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              All Audits Status
+            </CardTitle>
+            <CardDescription>View the current status of all audit documents across the workflow</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {records.length === 0 ? (
+              <div className="text-center py-12 text-muted-foreground">
+                <Clock className="mx-auto h-12 w-12 mb-4 opacity-50" />
+                <p>No documents in the system yet</p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Document Name</TableHead>
+                    <TableHead>Uploaded By</TableHead>
+                    <TableHead>Uploaded At</TableHead>
+                    <TableHead>Current Status</TableHead>
+                    <TableHead>Pending With</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {records.map((record) => (
+                    <TableRow key={record.id}>
+                      <TableCell className="font-medium">{record.documentName}</TableCell>
+                      <TableCell>{record.uploadedBy}</TableCell>
+                      <TableCell>{new Date(record.uploadedAt).toLocaleDateString()}</TableCell>
+                      <TableCell>
+                        {record.status === 'with_s1' && !record.s1Comments && 'With Supervisor 1'}
+                        {record.status === 'with_s2' && !record.s2Comments && 'With Supervisor 2'}
+                        {record.status === 'completed' && 'Completed'}
+                      </TableCell>
+                      <TableCell>
+                        {record.status === 'with_s1' && !record.s1Comments && (
+                          <span className="text-yellow-600 font-medium">Supervisor 1</span>
+                        )}
+                        {record.status === 'with_s2' && !record.s2Comments && (
+                          <span className="text-yellow-600 font-medium">Supervisor 2</span>
+                        )}
+                        {record.status === 'completed' && (
+                          <span className="text-green-600 font-medium">Completed</span>
                         )}
                       </TableCell>
                     </TableRow>

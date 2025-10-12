@@ -174,33 +174,45 @@ const Officer = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <FileText className="h-5 w-5" />
-              Submitted Documents
+              All Audits Status
             </CardTitle>
-            <CardDescription>Track the status of your submitted audit documents</CardDescription>
+            <CardDescription>View the current status of all audit documents across the workflow</CardDescription>
           </CardHeader>
           <CardContent>
             {records.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <Clock className="mx-auto h-12 w-12 mb-4 opacity-50" />
-                <p>No documents uploaded yet</p>
+                <p>No documents in the system yet</p>
               </div>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Document Name</TableHead>
+                    <TableHead>Uploaded By</TableHead>
                     <TableHead>Uploaded At</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Notes</TableHead>
+                    <TableHead>Current Status</TableHead>
+                    <TableHead>Pending With</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {records.map((record) => (
                     <TableRow key={record.id}>
                       <TableCell className="font-medium">{record.documentName}</TableCell>
-                      <TableCell>{new Date(record.uploadedAt).toLocaleString()}</TableCell>
+                      <TableCell>{record.uploadedBy}</TableCell>
+                      <TableCell>{new Date(record.uploadedAt).toLocaleDateString()}</TableCell>
                       <TableCell>{getStatusBadge(record.status)}</TableCell>
-                      <TableCell className="max-w-xs truncate">{record.officerNotes}</TableCell>
+                      <TableCell>
+                        {record.status === 'with_s1' && !record.s1Comments && (
+                          <span className="text-yellow-600 font-medium">Supervisor 1</span>
+                        )}
+                        {record.status === 'with_s2' && !record.s2Comments && (
+                          <span className="text-yellow-600 font-medium">Supervisor 2</span>
+                        )}
+                        {record.status === 'completed' && (
+                          <span className="text-green-600 font-medium">Completed</span>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
