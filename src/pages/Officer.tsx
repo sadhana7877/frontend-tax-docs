@@ -7,18 +7,36 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { getCurrentUser, clearCurrentUser, getRecords, addRecord, type AuditRecord } from '@/lib/storage';
-import { LogOut, Upload, FileText, Clock } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { getCurrentUser, clearCurrentUser, getRecords, addRecord, updateRecord, type AuditRecord } from '@/lib/storage';
+import { LogOut, Upload, FileText, Clock, ClipboardList, CheckCircle2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 const Officer = () => {
   const [user, setUser] = useState(getCurrentUser());
   const [records, setRecords] = useState<AuditRecord[]>([]);
-  const [documentName, setDocumentName] = useState('');
-  const [notes, setNotes] = useState('');
+  const [myAssignedRecords, setMyAssignedRecords] = useState<AuditRecord[]>([]);
+  const [caseName, setCaseName] = useState('');
+  const [panNumber, setPanNumber] = useState('');
+  const [assessmentYear, setAssessmentYear] = useState('');
+  const [caseNo, setCaseNo] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [reviewingCase, setReviewingCase] = useState<AuditRecord | null>(null);
+  const [reviewNotes, setReviewNotes] = useState('');
   const navigate = useNavigate();
   const { toast } = useToast();
+
+  // Generate assessment years (last 25 years)
+  const generateAssessmentYears = () => {
+    const currentYear = new Date().getFullYear();
+    const years = [];
+    for (let i = 0; i < 25; i++) {
+      const startYear = currentYear - i;
+      const endYear = startYear + 1;
+      years.push(`${startYear}-${endYear.toString().slice(-2)}`);
+    }
+    return years;
+  };
 
   useEffect(() => {
     if (!user || user.role !== 'officer') {
@@ -29,7 +47,15 @@ const Officer = () => {
   }, [user, navigate]);
 
   const loadRecords = () => {
-    setRecords(getRecords());
+    const allRecords = getRecords();
+    setRecords(allRecords);
+    // Filter records assigned to this officer
+    setMyAssignedRecords(
+      allRecords.filter(r => 
+        r.status === 'pending_with_officer' && 
+        (r.assignedOfficer === user?.name || r.createdBy === user?.name)
+      )
+    );
   };
 
   const handleLogout = () => {
@@ -40,19 +66,16 @@ const Officer = () => {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       setFile(e.target.files[0]);
-      if (!documentName) {
-        setDocumentName(e.target.files[0].name);
-      }
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!documentName.trim() || !notes.trim()) {
+    if (!caseName.trim() || !panNumber.trim() || !assessmentYear || !caseNo.trim()) {
       toast({
         title: "Error",
-        description: "Please fill in all fields",
+        description: "Please fill in all required fields",
         variant: "destructive"
       });
       return;
@@ -60,12 +83,15 @@ const Officer = () => {
 
     const newRecord: AuditRecord = {
       id: Date.now().toString(),
-      documentName: documentName.trim(),
+      caseName: caseName.trim(),
+      panNumber: panNumber.trim(),
+      assessmentYear,
+      caseNo: caseNo.trim(),
       documentUrl: file ? URL.createObjectURL(file) : '',
-      uploadedBy: user?.name || 'Officer',
-      uploadedAt: new Date().toISOString(),
-      status: 'with_s1',
-      officerNotes: notes.trim()
+      createdBy: user?.name || 'Officer',
+      createdAt: new Date().toISOString(),
+      status: 'pending_with_officer',
+      assignedOfficer: user?.name
     };
 
     addRecord(newRecord);
@@ -73,27 +99,60 @@ const Officer = () => {
 
     toast({
       title: "Success",
-      description: "Document uploaded and sent to Supervisor 1"
+      description: "Case created successfully and assigned to you for review"
     });
 
     // Reset form
-    setDocumentName('');
-    setNotes('');
+    setCaseName('');
+    setPanNumber('');
+    setAssessmentYear('');
+    setCaseNo('');
     setFile(null);
     const fileInput = document.getElementById('file-upload') as HTMLInputElement;
     if (fileInput) fileInput.value = '';
   };
 
+  const handleReviewCase = (record: AuditRecord) => {
+    setReviewingCase(record);
+    setReviewNotes(record.officerNotes || '');
+  };
+
+  const handleAssignToS1 = () => {
+    if (!reviewingCase || !reviewNotes.trim()) {
+      toast({
+        title: "Error",
+        description: "Please add your review notes",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    updateRecord(reviewingCase.id, {
+      status: 'with_s1',
+      officerNotes: reviewNotes.trim(),
+      officerReviewedAt: new Date().toISOString()
+    });
+
+    loadRecords();
+    setReviewingCase(null);
+    setReviewNotes('');
+
+    toast({
+      title: "Success",
+      description: "Case reviewed and assigned to Supervisor 1"
+    });
+  };
+
   const getStatusBadge = (status: AuditRecord['status']) => {
     const variants = {
-      pending: 'secondary',
+      pending_with_officer: 'secondary',
       with_s1: 'default',
       with_s2: 'default',
       completed: 'outline'
     } as const;
 
     const labels = {
-      pending: 'Pending',
+      pending_with_officer: 'Pending with Officer',
       with_s1: 'With Supervisor 1',
       with_s2: 'With Supervisor 2',
       completed: 'Completed'
@@ -122,53 +181,176 @@ const Officer = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Upload className="h-5 w-5" />
-              Upload New Document
+              Create New Case
             </CardTitle>
-            <CardDescription>Upload audit documents and add your notes</CardDescription>
+            <CardDescription>Create a new audit case and upload documents</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="document-name">Document Name</Label>
+                  <Label htmlFor="case-name">Case Name *</Label>
                   <Input
-                    id="document-name"
-                    placeholder="Enter document name"
-                    value={documentName}
-                    onChange={(e) => setDocumentName(e.target.value)}
+                    id="case-name"
+                    placeholder="Enter case name"
+                    value={caseName}
+                    onChange={(e) => setCaseName(e.target.value)}
                     required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="file-upload">Upload File</Label>
+                  <Label htmlFor="pan-number">PAN Number *</Label>
                   <Input
-                    id="file-upload"
-                    type="file"
-                    onChange={handleFileChange}
-                    accept=".pdf,.doc,.docx"
+                    id="pan-number"
+                    placeholder="Enter PAN number"
+                    value={panNumber}
+                    onChange={(e) => setPanNumber(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="assessment-year">Assessment Year *</Label>
+                  <Select value={assessmentYear} onValueChange={setAssessmentYear} required>
+                    <SelectTrigger id="assessment-year">
+                      <SelectValue placeholder="Select assessment year" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {generateAssessmentYears().map((year) => (
+                        <SelectItem key={year} value={year}>
+                          {year}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="case-no">Case No *</Label>
+                  <Input
+                    id="case-no"
+                    placeholder="Ex: LIR-39548934/df45rfef"
+                    value={caseNo}
+                    onChange={(e) => setCaseNo(e.target.value)}
+                    required
                   />
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="notes">Audit Notes</Label>
-                <Textarea
-                  id="notes"
-                  placeholder="Enter your audit notes and observations..."
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  rows={4}
-                  required
+                <Label htmlFor="file-upload">Audit Documents</Label>
+                <Input
+                  id="file-upload"
+                  type="file"
+                  onChange={handleFileChange}
+                  accept=".pdf,.doc,.docx"
                 />
               </div>
 
               <Button type="submit" className="w-full md:w-auto">
                 <Upload className="mr-2 h-4 w-4" />
-                Upload & Send to Supervisor 1
+                Create Case
               </Button>
             </form>
           </CardContent>
         </Card>
+
+        {myAssignedRecords.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ClipboardList className="h-5 w-5" />
+                My Assigned Records
+              </CardTitle>
+              <CardDescription>Cases assigned to you for review</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Case Name</TableHead>
+                    <TableHead>PAN Number</TableHead>
+                    <TableHead>Case No</TableHead>
+                    <TableHead>Assessment Year</TableHead>
+                    <TableHead>Created At</TableHead>
+                    <TableHead>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {myAssignedRecords.map((record) => (
+                    <TableRow key={record.id}>
+                      <TableCell className="font-medium">{record.caseName}</TableCell>
+                      <TableCell>{record.panNumber}</TableCell>
+                      <TableCell>{record.caseNo}</TableCell>
+                      <TableCell>{record.assessmentYear}</TableCell>
+                      <TableCell>{new Date(record.createdAt).toLocaleDateString()}</TableCell>
+                      <TableCell>
+                        <Button 
+                          size="sm" 
+                          onClick={() => handleReviewCase(record)}
+                          variant="outline"
+                        >
+                          Review & Assign
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        )}
+
+        {reviewingCase && (
+          <Card className="border-primary">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5" />
+                Review Case: {reviewingCase.caseName}
+              </CardTitle>
+              <CardDescription>Add your review notes and assign to Supervisor 1</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-2 text-sm">
+                <div>
+                  <span className="font-semibold">PAN:</span> {reviewingCase.panNumber}
+                </div>
+                <div>
+                  <span className="font-semibold">Case No:</span> {reviewingCase.caseNo}
+                </div>
+                <div>
+                  <span className="font-semibold">Assessment Year:</span> {reviewingCase.assessmentYear}
+                </div>
+                <div>
+                  <span className="font-semibold">Created:</span> {new Date(reviewingCase.createdAt).toLocaleDateString()}
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="review-notes">Your Review Notes *</Label>
+                <Textarea
+                  id="review-notes"
+                  placeholder="Enter your audit notes and observations..."
+                  value={reviewNotes}
+                  onChange={(e) => setReviewNotes(e.target.value)}
+                  rows={4}
+                  required
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <Button onClick={handleAssignToS1}>
+                  <CheckCircle2 className="mr-2 h-4 w-4" />
+                  Assign to Supervisor 1
+                </Button>
+                <Button variant="outline" onClick={() => {
+                  setReviewingCase(null);
+                  setReviewNotes('');
+                }}>
+                  Cancel
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>
@@ -188,21 +370,28 @@ const Officer = () => {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Document Name</TableHead>
-                    <TableHead>Uploaded By</TableHead>
-                    <TableHead>Uploaded At</TableHead>
-                    <TableHead>Current Status</TableHead>
+                    <TableHead>Case Name</TableHead>
+                    <TableHead>PAN Number</TableHead>
+                    <TableHead>Case No</TableHead>
+                    <TableHead>Assessment Year</TableHead>
+                    <TableHead>Created At</TableHead>
+                    <TableHead>Status</TableHead>
                     <TableHead>Pending With</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {records.map((record) => (
                     <TableRow key={record.id}>
-                      <TableCell className="font-medium">{record.documentName}</TableCell>
-                      <TableCell>{record.uploadedBy}</TableCell>
-                      <TableCell>{new Date(record.uploadedAt).toLocaleDateString()}</TableCell>
+                      <TableCell className="font-medium">{record.caseName}</TableCell>
+                      <TableCell>{record.panNumber}</TableCell>
+                      <TableCell>{record.caseNo}</TableCell>
+                      <TableCell>{record.assessmentYear}</TableCell>
+                      <TableCell>{new Date(record.createdAt).toLocaleDateString()}</TableCell>
                       <TableCell>{getStatusBadge(record.status)}</TableCell>
                       <TableCell>
+                        {record.status === 'pending_with_officer' && (
+                          <span className="text-yellow-600 font-medium">Officer</span>
+                        )}
                         {record.status === 'with_s1' && !record.s1Comments && (
                           <span className="text-yellow-600 font-medium">Supervisor 1</span>
                         )}

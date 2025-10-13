@@ -152,8 +152,8 @@ const Supervisor1 = () => {
                 <TableBody>
                   {myRecords.map((record) => (
                     <TableRow key={record.id}>
-                      <TableCell className="font-medium">{record.documentName}</TableCell>
-                      <TableCell>{record.uploadedBy}</TableCell>
+                      <TableCell className="font-medium">{record.caseName}</TableCell>
+                      <TableCell>{record.createdBy}</TableCell>
                       <TableCell className="max-w-xs truncate">{record.officerNotes}</TableCell>
                       <TableCell>
                         {record.s1Comments ? (
@@ -201,9 +201,9 @@ const Supervisor1 = () => {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Document Name</TableHead>
-                    <TableHead>Uploaded By</TableHead>
-                    <TableHead>Uploaded At</TableHead>
+                    <TableHead>Case Name</TableHead>
+                    <TableHead>Created By</TableHead>
+                    <TableHead>Created At</TableHead>
                     <TableHead>Current Status</TableHead>
                     <TableHead>Pending With</TableHead>
                   </TableRow>
@@ -211,9 +211,9 @@ const Supervisor1 = () => {
                 <TableBody>
                   {records.map((record) => (
                     <TableRow key={record.id}>
-                      <TableCell className="font-medium">{record.documentName}</TableCell>
-                      <TableCell>{record.uploadedBy}</TableCell>
-                      <TableCell>{new Date(record.uploadedAt).toLocaleDateString()}</TableCell>
+                      <TableCell className="font-medium">{record.caseName}</TableCell>
+                      <TableCell>{record.createdBy}</TableCell>
+                      <TableCell>{new Date(record.createdAt).toLocaleDateString()}</TableCell>
                       <TableCell>
                         {record.status === 'with_s1' && !record.s1Comments && 'With Supervisor 1'}
                         {record.status === 'with_s2' && !record.s2Comments && 'With Supervisor 2'}
@@ -242,9 +242,9 @@ const Supervisor1 = () => {
       <Dialog open={!!selectedRecord} onOpenChange={(open) => !open && setSelectedRecord(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Review Document</DialogTitle>
+            <DialogTitle>Review Case</DialogTitle>
             <DialogDescription>
-              {selectedRecord?.documentName}
+              {selectedRecord?.caseName}
             </DialogDescription>
           </DialogHeader>
 

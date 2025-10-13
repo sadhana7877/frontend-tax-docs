@@ -4,12 +4,17 @@ export type UserRole = 'officer' | 'supervisor1' | 'supervisor2';
 
 export interface AuditRecord {
   id: string;
-  documentName: string;
+  caseName: string;
+  panNumber: string;
+  assessmentYear: string;
+  caseNo: string;
   documentUrl: string;
-  uploadedBy: string;
-  uploadedAt: string;
-  status: 'pending' | 'with_s1' | 'with_s2' | 'completed';
-  officerNotes: string;
+  createdBy: string;
+  createdAt: string;
+  status: 'pending_with_officer' | 'with_s1' | 'with_s2' | 'completed';
+  officerNotes?: string;
+  officerReviewedAt?: string;
+  assignedOfficer?: string;
   s1Comments?: string;
   s1ReviewedAt?: string;
   s2Comments?: string;
