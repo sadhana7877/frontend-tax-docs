@@ -69,7 +69,7 @@ const Officer = () => {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!caseName.trim() || !panNumber.trim() || !assessmentYear || !caseNo.trim()) {
@@ -81,6 +81,22 @@ const Officer = () => {
       return;
     }
 
+    let documentData = '';
+    let documentName = '';
+    let documentType = '';
+
+    if (file) {
+      // Convert file to base64
+      const reader = new FileReader();
+      const filePromise = new Promise<string>((resolve) => {
+        reader.onload = (e) => resolve(e.target?.result as string);
+        reader.readAsDataURL(file);
+      });
+      documentData = await filePromise;
+      documentName = file.name;
+      documentType = file.type;
+    }
+
     const newRecord: AuditRecord = {
       id: Date.now().toString(),
       caseName: caseName.trim(),
@@ -88,6 +104,9 @@ const Officer = () => {
       assessmentYear,
       caseNo: caseNo.trim(),
       documentUrl: file ? URL.createObjectURL(file) : '',
+      documentData,
+      documentName,
+      documentType,
       createdBy: user?.name || 'Officer',
       createdAt: new Date().toISOString(),
       status: 'pending_with_officer',
@@ -324,6 +343,36 @@ const Officer = () => {
                 </div>
               </div>
               
+              {reviewingCase.documentData && (
+                <div className="space-y-2">
+                  <Label>Attached Document</Label>
+                  <div className="border rounded-lg p-4 bg-muted/50">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-medium">{reviewingCase.documentName}</span>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => {
+                          const link = document.createElement('a');
+                          link.href = reviewingCase.documentData!;
+                          link.download = reviewingCase.documentName || 'document';
+                          link.click();
+                        }}
+                      >
+                        Download
+                      </Button>
+                    </div>
+                    {reviewingCase.documentType?.includes('pdf') && (
+                      <iframe 
+                        src={reviewingCase.documentData} 
+                        className="w-full h-96 border rounded"
+                        title="Document Preview"
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label htmlFor="review-notes">Your Review Notes *</Label>
                 <Textarea

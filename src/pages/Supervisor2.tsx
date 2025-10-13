@@ -249,6 +249,36 @@ const Supervisor2 = () => {
           </DialogHeader>
 
           <div className="space-y-4">
+            {selectedRecord?.documentData && (
+              <div>
+                <h4 className="font-semibold mb-2">Attached Document:</h4>
+                <div className="border rounded-lg p-4 bg-muted/50">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium">{selectedRecord.documentName}</span>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => {
+                        const link = document.createElement('a');
+                        link.href = selectedRecord.documentData!;
+                        link.download = selectedRecord.documentName || 'document';
+                        link.click();
+                      }}
+                    >
+                      Download
+                    </Button>
+                  </div>
+                  {selectedRecord.documentType?.includes('pdf') && (
+                    <iframe 
+                      src={selectedRecord.documentData} 
+                      className="w-full h-96 border rounded"
+                      title="Document Preview"
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+
             <div>
               <h4 className="font-semibold mb-2">Officer's Notes:</h4>
               <p className="text-sm text-muted-foreground bg-muted p-3 rounded">

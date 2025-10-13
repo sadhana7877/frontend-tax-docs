@@ -9,6 +9,9 @@ export interface AuditRecord {
   assessmentYear: string;
   caseNo: string;
   documentUrl: string;
+  documentData?: string; // base64 encoded file data
+  documentName?: string; // original file name
+  documentType?: string; // file MIME type
   createdBy: string;
   createdAt: string;
   status: 'pending_with_officer' | 'with_s1' | 'with_s2' | 'completed';
