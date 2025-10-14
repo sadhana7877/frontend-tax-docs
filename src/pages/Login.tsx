@@ -5,19 +5,45 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { setCurrentUser, UserRole } from '@/lib/storage';
+import { setCurrentUser, UserRole, validateUnitPassword, clearAllData } from '@/lib/storage';
 import { Shield } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 
 const Login = () => {
   const [name, setName] = useState('');
   const [role, setRole] = useState<UserRole>('officer');
+  const [unit, setUnit] = useState<string>('');
+  const [password, setPassword] = useState('');
   const navigate = useNavigate();
+  const { toast } = useToast();
+
+  // Clear all data on component mount (fresh start)
+  useState(() => {
+    clearAllData();
+  });
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || !unit || !password) {
+      toast({
+        title: "Error",
+        description: "Please fill in all fields",
+        variant: "destructive"
+      });
+      return;
+    }
 
-    setCurrentUser({ name: name.trim(), role });
+    const unitNumber = parseInt(unit);
+    if (!validateUnitPassword(unitNumber, password)) {
+      toast({
+        title: "Error",
+        description: "Invalid password for this unit",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setCurrentUser({ name: name.trim(), role, unit: unitNumber });
 
     // Navigate based on role
     switch (role) {
@@ -59,6 +85,21 @@ const Login = () => {
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="unit">Unit</Label>
+              <Select value={unit} onValueChange={setUnit} required>
+                <SelectTrigger id="unit">
+                  <SelectValue placeholder="Select unit" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">Unit 1</SelectItem>
+                  <SelectItem value="2">Unit 2</SelectItem>
+                  <SelectItem value="3">Unit 3</SelectItem>
+                  <SelectItem value="4">Unit 4</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="role">Role</Label>
               <Select value={role} onValueChange={(value) => setRole(value as UserRole)}>
                 <SelectTrigger id="role">
@@ -70,6 +111,18 @@ const Login = () => {
                   <SelectItem value="supervisor2">Supervisor 2</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="password">Unit Password</Label>
+              <Input
+                id="password"
+                type="password"
+                placeholder="Enter unit password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
             </div>
 
             <Button type="submit" className="w-full" size="lg">

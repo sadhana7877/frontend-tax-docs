@@ -22,11 +22,13 @@ export interface AuditRecord {
   s1ReviewedAt?: string;
   s2Comments?: string;
   s2ReviewedAt?: string;
+  unit: number; // Unit number (1, 2, 3, or 4)
 }
 
 export interface User {
   name: string;
   role: UserRole;
+  unit: number; // Unit number (1, 2, 3, or 4)
 }
 
 const STORAGE_KEYS = {
@@ -91,4 +93,22 @@ export const getSupervisors = (): Supervisor[] => {
 
 export const saveSupervisors = (supervisors: Supervisor[]) => {
   localStorage.setItem(STORAGE_KEYS.SUPERVISORS, JSON.stringify(supervisors));
+};
+
+// Unit passwords (each unit has its own password)
+const UNIT_PASSWORDS: Record<number, string> = {
+  1: 'unit1pass',
+  2: 'unit2pass',
+  3: 'unit3pass',
+  4: 'unit4pass'
+};
+
+export const validateUnitPassword = (unit: number, password: string): boolean => {
+  return UNIT_PASSWORDS[unit] === password;
+};
+
+// Clear all data
+export const clearAllData = () => {
+  localStorage.removeItem(STORAGE_KEYS.RECORDS);
+  localStorage.removeItem(STORAGE_KEYS.SUPERVISORS);
 };

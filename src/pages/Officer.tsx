@@ -9,13 +9,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getCurrentUser, clearCurrentUser, getRecords, addRecord, updateRecord, type AuditRecord } from '@/lib/storage';
-import { LogOut, Upload, FileText, Clock, ClipboardList, CheckCircle2 } from 'lucide-react';
+import { LogOut, Upload, FileText, Clock, ClipboardList, CheckCircle2, BarChart3 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 const Officer = () => {
   const [user, setUser] = useState(getCurrentUser());
-  const [records, setRecords] = useState<AuditRecord[]>([]);
-  const [myAssignedRecords, setMyAssignedRecords] = useState<AuditRecord[]>([]);
+  const [audits, setAudits] = useState<AuditRecord[]>([]);
+  const [myAssignedAudits, setMyAssignedAudits] = useState<AuditRecord[]>([]);
   const [caseName, setCaseName] = useState('');
   const [panNumber, setPanNumber] = useState('');
   const [assessmentYear, setAssessmentYear] = useState('');
@@ -47,13 +47,15 @@ const Officer = () => {
   }, [user, navigate]);
 
   const loadRecords = () => {
-    const allRecords = getRecords();
-    setRecords(allRecords);
-    // Filter records assigned to this officer
-    setMyAssignedRecords(
-      allRecords.filter(r => 
-        r.status === 'pending_with_officer' && 
-        (r.assignedOfficer === user?.name || r.createdBy === user?.name)
+    const allAudits = getRecords();
+    // Filter audits by user's unit
+    const unitAudits = allAudits.filter(a => a.unit === user?.unit);
+    setAudits(unitAudits);
+    // Filter audits assigned to this officer
+    setMyAssignedAudits(
+      unitAudits.filter(a => 
+        a.status === 'pending_with_officer' && 
+        (a.assignedOfficer === user?.name || a.createdBy === user?.name)
       )
     );
   };
@@ -110,7 +112,8 @@ const Officer = () => {
       createdBy: user?.name || 'Officer',
       createdAt: new Date().toISOString(),
       status: 'pending_with_officer',
-      assignedOfficer: user?.name
+      assignedOfficer: user?.name,
+      unit: user?.unit || 1
     };
 
     addRecord(newRecord);
@@ -180,12 +183,16 @@ const Officer = () => {
     return <Badge variant={variants[status]}>{labels[status]}</Badge>;
   };
 
+  const pendingAudits = audits.filter(a => a.status === 'pending_with_officer');
+  const reviewedAudits = audits.filter(a => a.status !== 'pending_with_officer' && a.status !== 'completed');
+  const newAudits = audits.filter(a => !a.officerReviewedAt);
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-primary text-primary-foreground">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold">Officer Dashboard</h1>
+            <h1 className="text-2xl font-bold">Officer Dashboard - Unit {user?.unit}</h1>
             <p className="text-sm opacity-90">Welcome, {user?.name}</p>
           </div>
           <Button variant="outline" onClick={handleLogout} className="bg-transparent border-primary-foreground text-primary-foreground hover:bg-primary-foreground hover:text-primary">
@@ -196,6 +203,44 @@ const Officer = () => {
       </header>
 
       <main className="container mx-auto px-4 py-8 space-y-8">
+        <div className="grid gap-4 md:grid-cols-3">
+          <Card className="border-l-4 border-l-yellow-500">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Clock className="h-5 w-5 text-yellow-600" />
+                Pending Audits
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-4xl font-bold text-yellow-600">{pendingAudits.length}</p>
+            </CardContent>
+          </Card>
+
+          <Card className="border-l-4 border-l-primary">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-primary" />
+                Reviewed Audits
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-4xl font-bold text-primary">{reviewedAudits.length}</p>
+            </CardContent>
+          </Card>
+
+          <Card className="border-l-4 border-l-accent">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <FileText className="h-5 w-5 text-accent" />
+                New Audits
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-4xl font-bold text-accent">{newAudits.length}</p>
+            </CardContent>
+          </Card>
+        </div>
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -272,14 +317,14 @@ const Officer = () => {
           </CardContent>
         </Card>
 
-        {myAssignedRecords.length > 0 && (
+        {myAssignedAudits.length > 0 && (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <ClipboardList className="h-5 w-5" />
-                My Assigned Records
+                My Assigned Audits
               </CardTitle>
-              <CardDescription>Cases assigned to you for review</CardDescription>
+              <CardDescription>Audits assigned to you for review</CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
@@ -294,17 +339,17 @@ const Officer = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {myAssignedRecords.map((record) => (
-                    <TableRow key={record.id}>
-                      <TableCell className="font-medium">{record.caseName}</TableCell>
-                      <TableCell>{record.panNumber}</TableCell>
-                      <TableCell>{record.caseNo}</TableCell>
-                      <TableCell>{record.assessmentYear}</TableCell>
-                      <TableCell>{new Date(record.createdAt).toLocaleDateString()}</TableCell>
+                  {myAssignedAudits.map((audit) => (
+                    <TableRow key={audit.id}>
+                      <TableCell className="font-medium">{audit.caseName}</TableCell>
+                      <TableCell>{audit.panNumber}</TableCell>
+                      <TableCell>{audit.caseNo}</TableCell>
+                      <TableCell>{audit.assessmentYear}</TableCell>
+                      <TableCell>{new Date(audit.createdAt).toLocaleDateString()}</TableCell>
                       <TableCell>
                         <Button 
                           size="sm" 
-                          onClick={() => handleReviewCase(record)}
+                          onClick={() => handleReviewCase(audit)}
                           variant="outline"
                         >
                           Review & Assign
@@ -410,10 +455,10 @@ const Officer = () => {
             <CardDescription>View the current status of all audit documents across the workflow</CardDescription>
           </CardHeader>
           <CardContent>
-            {records.length === 0 ? (
+            {audits.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <Clock className="mx-auto h-12 w-12 mb-4 opacity-50" />
-                <p>No documents in the system yet</p>
+                <p>No audits in the system yet</p>
               </div>
             ) : (
               <Table>
@@ -429,25 +474,25 @@ const Officer = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {records.map((record) => (
-                    <TableRow key={record.id}>
-                      <TableCell className="font-medium">{record.caseName}</TableCell>
-                      <TableCell>{record.panNumber}</TableCell>
-                      <TableCell>{record.caseNo}</TableCell>
-                      <TableCell>{record.assessmentYear}</TableCell>
-                      <TableCell>{new Date(record.createdAt).toLocaleDateString()}</TableCell>
-                      <TableCell>{getStatusBadge(record.status)}</TableCell>
+                  {audits.map((audit) => (
+                    <TableRow key={audit.id}>
+                      <TableCell className="font-medium">{audit.caseName}</TableCell>
+                      <TableCell>{audit.panNumber}</TableCell>
+                      <TableCell>{audit.caseNo}</TableCell>
+                      <TableCell>{audit.assessmentYear}</TableCell>
+                      <TableCell>{new Date(audit.createdAt).toLocaleDateString()}</TableCell>
+                      <TableCell>{getStatusBadge(audit.status)}</TableCell>
                       <TableCell>
-                        {record.status === 'pending_with_officer' && (
+                        {audit.status === 'pending_with_officer' && (
                           <span className="text-yellow-600 font-medium">Officer</span>
                         )}
-                        {record.status === 'with_s1' && !record.s1Comments && (
+                        {audit.status === 'with_s1' && !audit.s1Comments && (
                           <span className="text-yellow-600 font-medium">Supervisor 1</span>
                         )}
-                        {record.status === 'with_s2' && !record.s2Comments && (
+                        {audit.status === 'with_s2' && !audit.s2Comments && (
                           <span className="text-yellow-600 font-medium">Supervisor 2</span>
                         )}
-                        {record.status === 'completed' && (
+                        {audit.status === 'completed' && (
                           <span className="text-green-600 font-medium">Completed</span>
                         )}
                       </TableCell>
