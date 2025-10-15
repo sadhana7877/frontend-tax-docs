@@ -195,6 +195,14 @@ const Officer = () => {
     return <Badge variant={variants[status]}>{labels[status]}</Badge>;
   };
 
+  // Unit-wide stats for dashboard
+  const officerReviewedAudits = audits.filter(a => a.officerReviewedAt);
+  const officerNewAudits = audits.filter(a => !a.officerReviewedAt);
+  const s1ReviewedAudits = audits.filter(a => a.s1Comments);
+  const s1NewAudits = audits.filter(a => a.status === 'with_s1' && !a.s1Comments);
+  const s2ReviewedAudits = audits.filter(a => a.s2Comments);
+  const s2NewAudits = audits.filter(a => a.status === 'with_s2' && !a.s2Comments);
+
   const pendingAudits = audits.filter(a => a.status === 'pending_with_officer');
   const reviewedAudits = audits.filter(a => a.status !== 'pending_with_officer' && a.status !== 'completed');
   const newAudits = audits.filter(a => !a.officerReviewedAt);
@@ -215,6 +223,39 @@ const Officer = () => {
       </header>
 
       <main className="container mx-auto px-4 py-8 space-y-8">
+        {/* Unit Dashboard - All Roles Summary */}
+        <Card className="bg-gradient-to-r from-primary/10 to-accent/10">
+          <CardHeader>
+            <CardTitle className="text-xl">Unit {user?.unit} Dashboard Summary</CardTitle>
+            <CardDescription>Overview of all roles in your unit</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-6 md:grid-cols-3">
+              <div className="space-y-2">
+                <h3 className="font-semibold text-lg">Officer</h3>
+                <div className="space-y-1">
+                  <p className="text-sm">Reviewed Audits: <span className="font-bold text-primary">{officerReviewedAudits.length}</span></p>
+                  <p className="text-sm">New Audits: <span className="font-bold text-accent">{officerNewAudits.length}</span></p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <h3 className="font-semibold text-lg">Supervisor 1</h3>
+                <div className="space-y-1">
+                  <p className="text-sm">Reviewed Audits: <span className="font-bold text-primary">{s1ReviewedAudits.length}</span></p>
+                  <p className="text-sm">New Audits: <span className="font-bold text-accent">{s1NewAudits.length}</span></p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <h3 className="font-semibold text-lg">Supervisor 2</h3>
+                <div className="space-y-1">
+                  <p className="text-sm">Reviewed Audits: <span className="font-bold text-primary">{s2ReviewedAudits.length}</span></p>
+                  <p className="text-sm">New Audits: <span className="font-bold text-accent">{s2NewAudits.length}</span></p>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         <div className="grid gap-4 md:grid-cols-3">
           <Card className="border-l-4 border-l-yellow-500">
             <CardHeader className="pb-3">
@@ -493,6 +534,7 @@ const Officer = () => {
                     <TableHead>Created At</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Pending With</TableHead>
+                    <TableHead>Document</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -504,21 +546,35 @@ const Officer = () => {
                       <TableCell>{audit.assessmentYear}</TableCell>
                       <TableCell>{new Date(audit.createdAt).toLocaleDateString()}</TableCell>
                       <TableCell>{getStatusBadge(audit.status)}</TableCell>
-                      <TableCell>
-                        {audit.status === 'pending_with_officer' && (
-                          <span className="text-yellow-600 font-medium">Officer</span>
-                        )}
-                        {audit.status === 'with_s1' && !audit.s1Comments && (
-                          <span className="text-yellow-600 font-medium">Supervisor 1</span>
-                        )}
-                        {audit.status === 'with_s2' && !audit.s2Comments && (
-                          <span className="text-yellow-600 font-medium">Supervisor 2</span>
-                        )}
-                        {audit.status === 'completed' && (
-                          <span className="text-green-600 font-medium">Completed</span>
-                        )}
-                      </TableCell>
-                    </TableRow>
+                        <TableCell>
+                          {audit.status === 'pending_with_officer' && (
+                            <span className="text-yellow-600 font-medium">Officer</span>
+                          )}
+                          {audit.status === 'with_s1' && !audit.s1Comments && (
+                            <span className="text-yellow-600 font-medium">Supervisor 1</span>
+                          )}
+                          {audit.status === 'with_s2' && !audit.s2Comments && (
+                            <span className="text-yellow-600 font-medium">Supervisor 2</span>
+                          )}
+                          {audit.status === 'completed' && (
+                            <span className="text-green-600 font-medium">Completed</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {audit.documentData ? (
+                            <Button 
+                              size="sm" 
+                              variant="outline"
+                              onClick={() => window.open(audit.documentData!, '_blank')}
+                            >
+                              <FileText className="mr-1 h-3 w-3" />
+                              View
+                            </Button>
+                          ) : (
+                            <span className="text-muted-foreground text-sm">No document</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
                   ))}
                 </TableBody>
               </Table>
