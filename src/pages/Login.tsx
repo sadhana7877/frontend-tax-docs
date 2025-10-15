@@ -10,7 +10,6 @@ import { Shield } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 const Login = () => {
-  const [name, setName] = useState('');
   const [role, setRole] = useState<UserRole>('officer');
   const [unit, setUnit] = useState<string>('');
   const [password, setPassword] = useState('');
@@ -24,7 +23,7 @@ const Login = () => {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !unit || !password) {
+    if (!unit || !password) {
       toast({
         title: "Error",
         description: "Please fill in all fields",
@@ -43,7 +42,9 @@ const Login = () => {
       return;
     }
 
-    setCurrentUser({ name: name.trim(), role, unit: unitNumber });
+    // Generate a default name based on role and unit
+    const defaultName = `${role.charAt(0).toUpperCase() + role.slice(1)} - Unit ${unitNumber}`;
+    setCurrentUser({ name: defaultName, role, unit: unitNumber });
 
     // Navigate based on role
     switch (role) {
@@ -73,17 +74,6 @@ const Login = () => {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
-              <Input
-                id="name"
-                placeholder="Enter your name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-
             <div className="space-y-2">
               <Label htmlFor="unit">Unit</Label>
               <Select value={unit} onValueChange={setUnit} required>

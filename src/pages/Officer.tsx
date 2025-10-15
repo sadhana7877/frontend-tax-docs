@@ -408,8 +408,9 @@ const Officer = () => {
                       </Button>
                     </div>
                     {reviewingCase.documentType?.includes('pdf') && (
-                      <iframe 
+                      <embed 
                         src={reviewingCase.documentData} 
+                        type="application/pdf"
                         className="w-full h-96 border rounded"
                         title="Document Preview"
                       />

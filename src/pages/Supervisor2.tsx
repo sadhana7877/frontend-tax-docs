@@ -275,8 +275,9 @@ const Supervisor2 = () => {
                     </Button>
                   </div>
                   {selectedAudit.documentType?.includes('pdf') && (
-                    <iframe 
+                    <embed 
                       src={selectedAudit.documentData} 
+                      type="application/pdf"
                       className="w-full h-96 border rounded"
                       title="Document Preview"
                     />
