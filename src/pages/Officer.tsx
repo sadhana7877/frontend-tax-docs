@@ -66,9 +66,21 @@ const Officer = () => {
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const MAX_SIZE = 3 * 1024 * 1024; // 3MB limit to ensure reliable storage
+    if (f.size > MAX_SIZE) {
+      toast({
+        title: "File too large",
+        description: "Please upload a file under 3MB for inline viewing.",
+        variant: "destructive",
+      });
+      const input = document.getElementById('file-upload') as HTMLInputElement | null;
+      if (input) input.value = '';
+      setFile(null);
+      return;
     }
+    setFile(f);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -394,18 +406,27 @@ const Officer = () => {
                   <div className="border rounded-lg p-4 bg-muted/50">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-medium">{reviewingCase.documentName}</span>
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        onClick={() => {
-                          const link = document.createElement('a');
-                          link.href = reviewingCase.documentData!;
-                          link.download = reviewingCase.documentName || 'document';
-                          link.click();
-                        }}
-                      >
-                        Download
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => window.open(reviewingCase.documentData!, '_blank')}
+                        >
+                          Open in new tab
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => {
+                            const link = document.createElement('a');
+                            link.href = reviewingCase.documentData!;
+                            link.download = reviewingCase.documentName || 'document';
+                            link.click();
+                          }}
+                        >
+                          Download
+                        </Button>
+                      </div>
                     </div>
                     {reviewingCase.documentType?.includes('pdf') && (
                       <embed 

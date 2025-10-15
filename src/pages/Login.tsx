@@ -16,10 +16,6 @@ const Login = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // Clear all data on component mount (fresh start)
-  useState(() => {
-    clearAllData();
-  });
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();

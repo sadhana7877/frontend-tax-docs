@@ -261,18 +261,27 @@ const Supervisor1 = () => {
                 <div className="border rounded-lg p-4 bg-muted/50">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-medium">{selectedAudit.documentName}</span>
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={() => {
-                        const link = document.createElement('a');
-                        link.href = selectedAudit.documentData!;
-                        link.download = selectedAudit.documentName || 'document';
-                        link.click();
-                      }}
-                    >
-                      Download
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => window.open(selectedAudit.documentData!, '_blank')}
+                      >
+                        Open in new tab
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => {
+                          const link = document.createElement('a');
+                          link.href = selectedAudit.documentData!;
+                          link.download = selectedAudit.documentName || 'document';
+                          link.click();
+                        }}
+                      >
+                        Download
+                      </Button>
+                    </div>
                   </div>
                   {selectedAudit.documentType?.includes('pdf') && (
                     <embed 
