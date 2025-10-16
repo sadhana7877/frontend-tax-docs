@@ -2,6 +2,12 @@
 
 export type UserRole = 'officer' | 'supervisor1' | 'supervisor2';
 
+export interface DocumentAttachment {
+  data: string; // base64 encoded file data
+  name: string; // original file name
+  type: string; // file MIME type
+}
+
 export interface AuditRecord {
   id: string;
   caseName: string;
@@ -9,9 +15,10 @@ export interface AuditRecord {
   assessmentYear: string;
   caseNo: string;
   documentUrl: string;
-  documentData?: string; // base64 encoded file data
-  documentName?: string; // original file name
-  documentType?: string; // file MIME type
+  documentData?: string; // base64 encoded file data (legacy - for backwards compatibility)
+  documentName?: string; // original file name (legacy)
+  documentType?: string; // file MIME type (legacy)
+  documents?: DocumentAttachment[]; // multiple documents support
   createdBy: string;
   createdAt: string;
   status: 'pending_with_officer' | 'with_s1' | 'with_s2' | 'completed';

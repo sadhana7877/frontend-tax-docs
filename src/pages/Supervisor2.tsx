@@ -5,8 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { getCurrentUser, clearCurrentUser, getRecords, updateRecord, type AuditRecord } from '@/lib/storage';
-import { LogOut, CheckCircle, Clock, FileText, Send } from 'lucide-react';
+import { LogOut, CheckCircle, Clock, FileText, Send, ChevronDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 const Supervisor2 = () => {
@@ -14,6 +15,7 @@ const Supervisor2 = () => {
   const [audits, setAudits] = useState<AuditRecord[]>([]);
   const [selectedAudit, setSelectedAudit] = useState<AuditRecord | null>(null);
   const [comments, setComments] = useState('');
+  const [isAllAuditsOpen, setIsAllAuditsOpen] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -67,18 +69,7 @@ const Supervisor2 = () => {
     });
   };
 
-  // Unit-wide stats for dashboard
-  const officerReviewedAudits = audits.filter(a => a.officerReviewedAt);
-  const officerNewAudits = audits.filter(a => !a.officerReviewedAt);
-  const s1ReviewedAudits = audits.filter(a => a.s1Comments);
-  const s1NewAudits = audits.filter(a => a.status === 'with_s1' && !a.s1Comments);
-  const s2ReviewedAudits = audits.filter(a => a.s2Comments);
-  const s2NewAudits = audits.filter(a => a.status === 'with_s2' && !a.s2Comments);
-
   const myAudits = audits.filter(a => a.status === 'with_s2' || a.s2Comments);
-  const newAudits = myAudits.filter(a => a.status === 'with_s2' && !a.s2Comments);
-  const completedAudits = myAudits.filter(a => a.s2Comments);
-  const pendingAudits = myAudits.filter(a => a.status === 'with_s2');
 
   return (
     <div className="min-h-screen bg-background">
@@ -96,77 +87,6 @@ const Supervisor2 = () => {
       </header>
 
       <main className="container mx-auto px-4 py-8 space-y-8">
-        {/* Unit Dashboard - All Roles Summary */}
-        <Card className="bg-gradient-to-r from-primary/10 to-accent/10">
-          <CardHeader>
-            <CardTitle className="text-xl">Unit {user?.unit} Dashboard Summary</CardTitle>
-            <CardDescription>Overview of all roles in your unit</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-6 md:grid-cols-3">
-              <div className="space-y-2">
-                <h3 className="font-semibold text-lg">Officer</h3>
-                <div className="space-y-1">
-                  <p className="text-sm">Reviewed Audits: <span className="font-bold text-primary">{officerReviewedAudits.length}</span></p>
-                  <p className="text-sm">New Audits: <span className="font-bold text-accent">{officerNewAudits.length}</span></p>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <h3 className="font-semibold text-lg">Supervisor 1</h3>
-                <div className="space-y-1">
-                  <p className="text-sm">Reviewed Audits: <span className="font-bold text-primary">{s1ReviewedAudits.length}</span></p>
-                  <p className="text-sm">New Audits: <span className="font-bold text-accent">{s1NewAudits.length}</span></p>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <h3 className="font-semibold text-lg">Supervisor 2</h3>
-                <div className="space-y-1">
-                  <p className="text-sm">Reviewed Audits: <span className="font-bold text-primary">{s2ReviewedAudits.length}</span></p>
-                  <p className="text-sm">New Audits: <span className="font-bold text-accent">{s2NewAudits.length}</span></p>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card className="border-l-4 border-l-accent">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Clock className="h-5 w-5 text-accent" />
-                New Audits
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-4xl font-bold text-accent">{newAudits.length}</p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-green-500">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <CheckCircle className="h-5 w-5 text-green-600" />
-                Completed Audits
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-4xl font-bold text-green-600">{completedAudits.length}</p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-yellow-500">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <FileText className="h-5 w-5 text-yellow-600" />
-                Pending Audits
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-4xl font-bold text-yellow-600">{pendingAudits.length}</p>
-            </CardContent>
-          </Card>
-        </div>
-
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -226,15 +146,24 @@ const Supervisor2 = () => {
             </CardContent>
           </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              All Audits Status
-            </CardTitle>
-            <CardDescription>View the current status of all audits across the workflow</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <Collapsible open={isAllAuditsOpen} onOpenChange={setIsAllAuditsOpen}>
+          <Card>
+            <CardHeader>
+              <CollapsibleTrigger asChild>
+                <div className="flex items-center justify-between cursor-pointer">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <FileText className="h-5 w-5" />
+                      All Audits Status
+                    </CardTitle>
+                    <CardDescription>View the current status of all audits across the workflow</CardDescription>
+                  </div>
+                  <ChevronDown className={`h-5 w-5 transition-transform ${isAllAuditsOpen ? 'rotate-180' : ''}`} />
+                </div>
+              </CollapsibleTrigger>
+            </CardHeader>
+            <CollapsibleContent>
+              <CardContent>
             {audits.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <Clock className="mx-auto h-12 w-12 mb-4 opacity-50" />
@@ -279,17 +208,22 @@ const Supervisor2 = () => {
                           )}
                         </TableCell>
                         <TableCell>
-                          {audit.documentData ? (
-                            <Button 
-                              size="sm" 
-                              variant="outline"
-                              onClick={() => window.open(audit.documentData!, '_blank')}
-                            >
-                              <FileText className="mr-1 h-3 w-3" />
-                              View
-                            </Button>
+                          {audit.documents && audit.documents.length > 0 ? (
+                            <div className="flex flex-col gap-1">
+                              {audit.documents.map((doc, idx) => (
+                                <Button 
+                                  key={idx}
+                                  size="sm" 
+                                  variant="outline"
+                                  onClick={() => window.open(doc.data, '_blank')}
+                                >
+                                  <FileText className="mr-1 h-3 w-3" />
+                                  {doc.name}
+                                </Button>
+                              ))}
+                            </div>
                           ) : (
-                            <span className="text-muted-foreground text-sm">No document</span>
+                            <span className="text-muted-foreground text-sm">No documents</span>
                           )}
                         </TableCell>
                       </TableRow>
@@ -297,8 +231,10 @@ const Supervisor2 = () => {
                 </TableBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
+              </CardContent>
+            </CollapsibleContent>
+          </Card>
+        </Collapsible>
       </main>
 
       <Dialog open={!!selectedAudit} onOpenChange={(open) => !open && setSelectedAudit(null)}>
@@ -311,42 +247,38 @@ const Supervisor2 = () => {
           </DialogHeader>
 
           <div className="space-y-4">
-            {selectedAudit?.documentData && (
+            {selectedAudit?.documents && selectedAudit.documents.length > 0 && (
               <div>
-                <h4 className="font-semibold mb-2">Attached Document:</h4>
-                <div className="border rounded-lg p-4 bg-muted/50">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium">{selectedAudit.documentName}</span>
-                    <div className="flex items-center gap-2">
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        onClick={() => window.open(selectedAudit.documentData!, '_blank')}
-                      >
-                        Open in new tab
-                      </Button>
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        onClick={() => {
-                          const link = document.createElement('a');
-                          link.href = selectedAudit.documentData!;
-                          link.download = selectedAudit.documentName || 'document';
-                          link.click();
-                        }}
-                      >
-                        Download
-                      </Button>
+                <h4 className="font-semibold mb-2">Attached Documents ({selectedAudit.documents.length}):</h4>
+                <div className="space-y-2">
+                  {selectedAudit.documents.map((doc, idx) => (
+                    <div key={idx} className="border rounded-lg p-4 bg-muted/50">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium">{doc.name}</span>
+                        <div className="flex items-center gap-2">
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => window.open(doc.data, '_blank')}
+                          >
+                            Open in new tab
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => {
+                              const link = document.createElement('a');
+                              link.href = doc.data;
+                              link.download = doc.name;
+                              link.click();
+                            }}
+                          >
+                            Download
+                          </Button>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                  {selectedAudit.documentType?.includes('pdf') && (
-                    <embed 
-                      src={selectedAudit.documentData} 
-                      type="application/pdf"
-                      className="w-full h-96 border rounded"
-                      title="Document Preview"
-                    />
-                  )}
+                  ))}
                 </div>
               </div>
             )}
