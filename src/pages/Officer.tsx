@@ -216,6 +216,50 @@ const Officer = () => {
       </header>
 
       <main className="container mx-auto px-4 py-8 space-y-8">
+        <Card className="bg-muted/30">
+          <CardHeader>
+            <CardTitle>Unit {user?.unit} Dashboard Summary</CardTitle>
+            <CardDescription>Overview of all roles in your unit</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div>
+                <h3 className="font-semibold text-lg mb-2">Officer</h3>
+                <div className="space-y-1">
+                  <p className="text-sm">
+                    Reviewed Audits: <span className="font-bold">{audits.filter(a => a.status !== 'pending_with_officer').length}</span>
+                  </p>
+                  <p className="text-sm">
+                    New Audits: <span className="font-bold text-orange-600">{audits.filter(a => a.status === 'pending_with_officer').length}</span>
+                  </p>
+                </div>
+              </div>
+              <div>
+                <h3 className="font-semibold text-lg mb-2">Supervisor 1</h3>
+                <div className="space-y-1">
+                  <p className="text-sm">
+                    Reviewed Audits: <span className="font-bold">{audits.filter(a => a.s1Comments).length}</span>
+                  </p>
+                  <p className="text-sm">
+                    New Audits: <span className="font-bold text-orange-600">{audits.filter(a => a.status === 'with_s1' && !a.s1Comments).length}</span>
+                  </p>
+                </div>
+              </div>
+              <div>
+                <h3 className="font-semibold text-lg mb-2">Supervisor 2</h3>
+                <div className="space-y-1">
+                  <p className="text-sm">
+                    Reviewed Audits: <span className="font-bold">{audits.filter(a => a.s2Comments).length}</span>
+                  </p>
+                  <p className="text-sm">
+                    New Audits: <span className="font-bold text-orange-600">{audits.filter(a => a.status === 'with_s2' && !a.s2Comments).length}</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
