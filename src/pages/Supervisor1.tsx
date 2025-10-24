@@ -1,12 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
+import { AuditFilters } from '@/components/AuditFilters';
 import { getCurrentUser, clearCurrentUser, getRecords, updateRecord, type AuditRecord } from '@/lib/storage';
+import { applyAllFilters, type FilterOptions } from '@/lib/filters';
+import { paginate, getPageNumbers } from '@/lib/pagination';
 import { LogOut, CheckCircle, Clock, FileText, Send, ChevronDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -16,6 +21,16 @@ const Supervisor1 = () => {
   const [selectedAudit, setSelectedAudit] = useState<AuditRecord | null>(null);
   const [comments, setComments] = useState('');
   const [isAllAuditsOpen, setIsAllAuditsOpen] = useState(false);
+  
+  // Filter and pagination state
+  const [filters, setFilters] = useState<FilterOptions>({
+    dateRange: 'month',
+    status: 'all',
+    searchQuery: ''
+  });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -29,8 +44,26 @@ const Supervisor1 = () => {
 
   const loadRecords = () => {
     const allAudits = getRecords();
-    // Filter audits by user's unit
     setAudits(allAudits.filter(a => a.unit === user?.unit));
+  };
+
+  // Apply filters and pagination
+  const filteredAudits = useMemo(() => applyAllFilters(audits, filters), [audits, filters]);
+  const paginatedAudits = useMemo(() => paginate(filteredAudits, currentPage, pageSize), [filteredAudits, currentPage, pageSize]);
+  const pageNumbers = useMemo(() => getPageNumbers(currentPage, paginatedAudits.totalPages), [currentPage, paginatedAudits.totalPages]);
+
+  const handleFilterChange = (newFilters: FilterOptions) => {
+    setFilters(newFilters);
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  const handlePageSizeChange = (value: string) => {
+    setPageSize(Number(value));
+    setCurrentPage(1);
   };
 
   const handleLogout = () => {
@@ -70,6 +103,14 @@ const Supervisor1 = () => {
   };
 
   const myAudits = audits.filter(a => a.status === 'with_s1' || a.s1Comments);
+
+  const availableStatuses = [
+    { value: 'all', label: 'All Statuses' },
+    { value: 'pending_with_officer', label: 'Pending with Officer' },
+    { value: 'with_s1', label: 'With Supervisor 1' },
+    { value: 'with_s2', label: 'With Supervisor 2' },
+    { value: 'completed', label: 'Completed' }
+  ];
 
   return (
     <div className="min-h-screen bg-background">
@@ -200,81 +241,147 @@ const Supervisor1 = () => {
                       <FileText className="h-5 w-5" />
                       All Audits Status
                     </CardTitle>
-                    <CardDescription>View the current status of all audits across the workflow</CardDescription>
+                    <CardDescription>View and filter all audits across the workflow</CardDescription>
                   </div>
                   <ChevronDown className={`h-5 w-5 transition-transform ${isAllAuditsOpen ? 'rotate-180' : ''}`} />
                 </div>
               </CollapsibleTrigger>
             </CardHeader>
             <CollapsibleContent>
-              <CardContent>
-            {audits.length === 0 ? (
-              <div className="text-center py-12 text-muted-foreground">
-                <Clock className="mx-auto h-12 w-12 mb-4 opacity-50" />
-                <p>No audits in the system yet</p>
-              </div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Case Name</TableHead>
-                    <TableHead>Created By</TableHead>
-                    <TableHead>Created At</TableHead>
-                    <TableHead>Current Status</TableHead>
-                    <TableHead>Pending With</TableHead>
-                    <TableHead>Document</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {audits.map((audit) => (
-                    <TableRow key={audit.id}>
-                      <TableCell className="font-medium">{audit.caseName}</TableCell>
-                      <TableCell>{audit.createdBy}</TableCell>
-                      <TableCell>{new Date(audit.createdAt).toLocaleDateString()}</TableCell>
-                      <TableCell>
-                        {audit.status === 'pending_with_officer' && 'Pending with Officer'}
-                        {audit.status === 'with_s1' && !audit.s1Comments && 'With Supervisor 1'}
-                        {audit.status === 'with_s2' && !audit.s2Comments && 'With Supervisor 2'}
-                        {audit.status === 'completed' && 'Completed'}
-                      </TableCell>
-                        <TableCell>
-                          {audit.status === 'pending_with_officer' && (
-                            <span className="text-yellow-600 font-medium">Officer</span>
-                          )}
-                          {audit.status === 'with_s1' && !audit.s1Comments && (
-                            <span className="text-yellow-600 font-medium">Supervisor 1</span>
-                          )}
-                          {audit.status === 'with_s2' && !audit.s2Comments && (
-                            <span className="text-yellow-600 font-medium">Supervisor 2</span>
-                          )}
-                          {audit.status === 'completed' && (
-                            <span className="text-green-600 font-medium">Completed</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {audit.documents && audit.documents.length > 0 ? (
-                            <div className="flex flex-col gap-1">
-                              {audit.documents.map((doc, idx) => (
-                                <Button 
-                                  key={idx}
-                                  size="sm" 
-                                  variant="outline"
-                                  onClick={() => window.open(doc.data, '_blank')}
-                                >
-                                  <FileText className="mr-1 h-3 w-3" />
-                                  {doc.name}
-                                </Button>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground text-sm">No documents</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
+              <CardContent className="space-y-4">
+                <AuditFilters
+                  onFilterChange={handleFilterChange}
+                  availableStatuses={availableStatuses}
+                  defaultFilters={filters}
+                  showFilters={true}
+                />
+
+                {paginatedAudits.totalItems === 0 ? (
+                  <div className="text-center py-12 text-muted-foreground">
+                    <Clock className="mx-auto h-12 w-12 mb-4 opacity-50" />
+                    <p>No audits found matching your filters</p>
+                    <p className="text-sm mt-2">Try adjusting your filters or clearing them</p>
+                  </div>
+                ) : (
+                  <>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Case Name</TableHead>
+                          <TableHead>Created By</TableHead>
+                          <TableHead>Created At</TableHead>
+                          <TableHead>Current Status</TableHead>
+                          <TableHead>Pending With</TableHead>
+                          <TableHead>Document</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {paginatedAudits.items.map((audit) => (
+                          <TableRow key={audit.id}>
+                            <TableCell className="font-medium">{audit.caseName}</TableCell>
+                            <TableCell>{audit.createdBy}</TableCell>
+                            <TableCell>{new Date(audit.createdAt).toLocaleDateString()}</TableCell>
+                            <TableCell>
+                              {audit.status === 'pending_with_officer' && 'Pending with Officer'}
+                              {audit.status === 'with_s1' && !audit.s1Comments && 'With Supervisor 1'}
+                              {audit.status === 'with_s2' && !audit.s2Comments && 'With Supervisor 2'}
+                              {audit.status === 'completed' && 'Completed'}
+                            </TableCell>
+                              <TableCell>
+                                {audit.status === 'pending_with_officer' && (
+                                  <span className="text-yellow-600 font-medium">Officer</span>
+                                )}
+                                {audit.status === 'with_s1' && !audit.s1Comments && (
+                                  <span className="text-yellow-600 font-medium">Supervisor 1</span>
+                                )}
+                                {audit.status === 'with_s2' && !audit.s2Comments && (
+                                  <span className="text-yellow-600 font-medium">Supervisor 2</span>
+                                )}
+                                {audit.status === 'completed' && (
+                                  <span className="text-green-600 font-medium">Completed</span>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {audit.documents && audit.documents.length > 0 ? (
+                                  <div className="flex flex-col gap-1">
+                                    {audit.documents.map((doc, idx) => (
+                                      <Button 
+                                        key={idx}
+                                        size="sm" 
+                                        variant="outline"
+                                        onClick={() => window.open(doc.data, '_blank')}
+                                      >
+                                        <FileText className="mr-1 h-3 w-3" />
+                                        {doc.name}
+                                      </Button>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-muted-foreground text-sm">No documents</span>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+
+                    {/* Pagination Controls */}
+                    <div className="flex items-center justify-between mt-4">
+                      <div className="text-sm text-muted-foreground">
+                        Showing {paginatedAudits.startIndex}-{paginatedAudits.endIndex} of {paginatedAudits.totalItems} audits
+                      </div>
+                      
+                      {paginatedAudits.totalPages > 1 && (
+                        <Pagination>
+                          <PaginationContent>
+                            <PaginationItem>
+                              <PaginationPrevious 
+                                onClick={() => paginatedAudits.hasPreviousPage && handlePageChange(currentPage - 1)}
+                                className={!paginatedAudits.hasPreviousPage ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                              />
+                            </PaginationItem>
+                            
+                            {pageNumbers.map((pageNum, idx) => (
+                              pageNum === 'ellipsis' ? (
+                                <PaginationItem key={`ellipsis-${idx}`}>
+                                  <PaginationEllipsis />
+                                </PaginationItem>
+                              ) : (
+                                <PaginationItem key={pageNum}>
+                                  <PaginationLink
+                                    onClick={() => handlePageChange(pageNum)}
+                                    isActive={pageNum === currentPage}
+                                    className="cursor-pointer"
+                                  >
+                                    {pageNum}
+                                  </PaginationLink>
+                                </PaginationItem>
+                              )
+                            ))}
+                            
+                            <PaginationItem>
+                              <PaginationNext 
+                                onClick={() => paginatedAudits.hasNextPage && handlePageChange(currentPage + 1)}
+                                className={!paginatedAudits.hasNextPage ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                              />
+                            </PaginationItem>
+                          </PaginationContent>
+                        </Pagination>
+                      )}
+                      
+                      <Select value={pageSize.toString()} onValueChange={handlePageSizeChange}>
+                        <SelectTrigger className="w-[120px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="20">20 / page</SelectItem>
+                          <SelectItem value="50">50 / page</SelectItem>
+                          <SelectItem value="100">100 / page</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </>
+                )}
               </CardContent>
             </CollapsibleContent>
           </Card>

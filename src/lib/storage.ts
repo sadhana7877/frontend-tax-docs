@@ -2,6 +2,29 @@
 
 export type UserRole = 'officer' | 'supervisor1' | 'supervisor2';
 
+export interface PaginationOptions {
+  currentPage: number;
+  pageSize: number;
+}
+
+export interface PaginatedResult<T> {
+  items: T[];
+  totalItems: number;
+  totalPages: number;
+  currentPage: number;
+  pageSize: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+  startIndex: number;
+  endIndex: number;
+}
+
+export interface FilterOptions {
+  dateRange?: { start: Date; end: Date } | 'today' | 'week' | 'month' | 'all';
+  status?: AuditRecord['status'] | 'all';
+  searchQuery?: string;
+}
+
 export interface DocumentAttachment {
   data: string; // base64 encoded file data
   name: string; // original file name
