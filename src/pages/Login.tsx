@@ -1,61 +1,181 @@
-import { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { setCurrentUser, UserRole, validateUnitPassword, clearAllData } from '@/lib/storage';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Shield } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import api from '@/lib/api';
 
-const Login = () => {
-  const [role, setRole] = useState<UserRole>('officer');
-  const [unit, setUnit] = useState<string>('');
+// --- Type Definitions ---
+type Unit = { id: number; name: string; description?: string };
+type User = { id: number; role: string; username: string; unit_id: number; name: string };
+
+
+// --- Login Component ---
+const Login = (): JSX.Element => {
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [roles, setRoles] = useState<string[]>([]);
+  const [unit, setUnit] = useState('');
+  const [role, setRole] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  // Effect to fetch available units from REAL API
+  useEffect(() => {
+    const fetchUnits = async () => {
+      try {
+        const res = await api.get<Unit[]>('/api/units/');
+        setUnits(Array.isArray(res.data) ? res.data : []);
+      } catch (err: any) {
+        toast({
+          title: 'Failed to load units',
+          description: err?.response?.data?.detail ?? err?.message,
+          variant: 'destructive',
+        });
+      }
+    };
+    fetchUnits();
+  }, [toast]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  // Effect to fetch roles based on selected unit from REAL API
+  useEffect(() => {
+    const fetchRoles = async () => {
+      if (!unit) {
+        setRoles([]);
+        setRole('');
+        return;
+      }
+      try {
+        const res = await api.get(`/api/units/${unit}/available-roles`);
+        const data = res.data;
+        
+        const rawRoles = (() => {
+          if (typeof data !== 'object' || data === null) return [];
+          const key = ['available_roles', 'availableRoles', 'roles'].find(k => k in data);
+          const raw = key ? (data as any)[key] : [];
+          return Array.isArray(raw)
+            ? raw.map((r: any) => (typeof r === 'string' ? r : r?.name ?? '')).filter(Boolean)
+            : [];
+        })();
+
+        setRoles(rawRoles);
+        setRole(rawRoles.includes(role) ? role : '');
+      } catch {
+        setRoles([]);
+        setRole('');
+        toast({
+          title: 'Failed to load roles',
+          description: 'Could not fetch roles for selected unit',
+          variant: 'destructive',
+        });
+      }
+    };
+    fetchRoles();
+  }, [unit, role, toast]);
+
+  // --- Main Login Handler with REAL API ---
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!unit || !password) {
+
+    if (!unit || !role || !username || !password) {
       toast({
-        title: "Error",
-        description: "Please fill in all fields",
-        variant: "destructive"
+        title: 'Missing fields',
+        description: 'Please select unit, role, enter username and password',
+        variant: 'destructive',
       });
       return;
     }
 
-    const unitNumber = parseInt(unit);
-    if (!validateUnitPassword(unitNumber, password)) {
-      toast({
-        title: "Error",
-        description: "Invalid password for this unit",
-        variant: "destructive"
+    setLoading(true);
+    try {
+      console.log('Attempting login with:', { username, unit, role });
+
+      // REAL API CALL: Login to get token
+      const loginRes = await api.post('/api/auth/login', { username, password });
+      const data = loginRes.data;
+      console.log('Login response data:', data);
+
+      const token = data.access_token;
+      if (!token) {
+        toast({
+          title: 'Login failed',
+          description: 'No token returned from server',
+          variant: 'destructive',
+        });
+        setLoading(false);
+        return;
+      }
+
+      // Create user data from REAL API response
+     const userData: User = {
+  id: data.user_id,
+  username: data.username,
+  role: data.role,
+  unit_id: data.unit_id,
+  name: data.username
+};
+      console.log('User data to save:', userData);
+
+      // Save token and user data to localStorage
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(userData));
+      console.log('Saved token and user data to localStorage');
+
+      // Show success message
+      toast({ 
+        title: 'Login successful',
+        description: `Welcome, ${userData.name}! Redirecting...`
       });
-      return;
-    }
 
-    // Generate a default name based on role and unit
-    const defaultName = `${role.charAt(0).toUpperCase() + role.slice(1)} - Unit ${unitNumber}`;
-    setCurrentUser({ name: defaultName, role, unit: unitNumber });
+      // ✅ PROPER REDIRECT BASED ON REAL API ROLE
+      console.log('Redirecting based on role:', userData.role);
+      
+      if (userData.role.toLowerCase().includes('officer')) {
+        console.log('Navigating to /officer');
+        navigate('/officer', { replace: true });
+      } else if (userData.role.toLowerCase().includes('supervisor1') || userData.role.toLowerCase().includes('supervisor 1')) {
+        console.log('Navigating to /supervisor1');
+        navigate('/supervisor1', { replace: true });
+      } else if (userData.role.toLowerCase().includes('supervisor2') || userData.role.toLowerCase().includes('supervisor 2')) {
+        console.log('Navigating to /supervisor2');
+        navigate('/supervisor2', { replace: true });
+      } else {
+        console.log('Unknown role, navigating to home');
+        navigate('/', { replace: true });
+      }
 
-    // Navigate based on role
-    switch (role) {
-      case 'officer':
-        navigate('/officer');
-        break;
-      case 'supervisor1':
-        navigate('/supervisor1');
-        break;
-      case 'supervisor2':
-        navigate('/supervisor2');
-        break;
+    } catch (err: any) {
+      console.error('Login error:', err);
+      const detail = err?.response?.data?.detail ?? err?.message;
+      toast({
+        title: 'Login failed',
+        description: detail || 'An unknown error occurred during login.',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
+  // --- JSX Render ---
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/5 via-background to-accent/5 p-4">
       <Card className="w-full max-w-md shadow-lg border-2">
@@ -70,6 +190,7 @@ const Login = () => {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-4">
+            {/* Unit Selection */}
             <div className="space-y-2">
               <Label htmlFor="unit">Unit</Label>
               <Select value={unit} onValueChange={setUnit} required>
@@ -77,42 +198,63 @@ const Login = () => {
                   <SelectValue placeholder="Select unit" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="1">Unit 1</SelectItem>
-                  <SelectItem value="2">Unit 2</SelectItem>
-                  <SelectItem value="3">Unit 3</SelectItem>
-                  <SelectItem value="4">Unit 4</SelectItem>
+                  {units.map(u => (
+                    <SelectItem key={u.id} value={u.id.toString()} className="whitespace-normal">
+                      {u.name} {u.description ? `– ${u.description}` : ''}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
+            {/* Role Selection */}
             <div className="space-y-2">
               <Label htmlFor="role">Role</Label>
-              <Select value={role} onValueChange={(value) => setRole(value as UserRole)}>
+              <Select value={role} onValueChange={setRole} required disabled={roles.length === 0}>
                 <SelectTrigger id="role">
-                  <SelectValue />
+                  <SelectValue placeholder="Select role" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="officer">Officer</SelectItem>
-                  <SelectItem value="supervisor1">Supervisor 1</SelectItem>
-                  <SelectItem value="supervisor2">Supervisor 2</SelectItem>
+                  {roles.map(r => (
+                    <SelectItem key={r} value={r}>
+                      {r}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
+            {/* Username Input */}
             <div className="space-y-2">
-              <Label htmlFor="password">Unit Password</Label>
+              <Label htmlFor="username">Username</Label>
               <Input
-                id="password"
-                type="password"
-                placeholder="Enter unit password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                id="username"
+                type="text"
+                placeholder="Enter your username"
+                value={username}
+                onChange={e => setUsername(e.target.value)}
                 required
+                disabled={loading}
               />
             </div>
 
-            <Button type="submit" className="w-full" size="lg">
-              Sign In
+            {/* Password Input */}
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                placeholder="Enter password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                required
+                disabled={loading}
+              />
+            </div>
+
+            {/* Sign In Button */}
+            <Button type="submit" className="w-full" size="lg" disabled={loading}>
+              {loading ? 'Please wait...' : 'Sign In'}
             </Button>
           </form>
         </CardContent>

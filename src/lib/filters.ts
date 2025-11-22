@@ -1,9 +1,36 @@
-import { AuditRecord } from './storage';
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
+
+// Real API Case type
+export interface Case {
+  case_number: string;
+  case_name: string;
+  pan_number: string;
+  assessment_year: string;
+  case_no: string;
+  documents?: Document[];
+  created_by: string;
+  created_at: string;
+  status: 'pending_with_officer' | 'with_s1' | 'with_s2' | 'completed';
+  officer_notes?: string;
+  officer_reviewed_at?: string;
+  assigned_officer?: string;
+  s1_comments?: string;
+  s1_reviewed_at?: string;
+  s2_comments?: string;
+  s2_reviewed_at?: string;
+  unit_id: number;
+}
+
+interface Document {
+  id: string;
+  name: string;
+  file_path: string;
+  mime_type: string;
+}
 
 export interface FilterOptions {
   dateRange?: { start: Date; end: Date } | 'today' | 'week' | 'month' | 'all';
-  status?: AuditRecord['status'] | 'all';
+  status?: Case['status'] | 'all';
   searchQuery?: string;
 }
 
@@ -31,52 +58,52 @@ export const resolveDateRange = (dateRange: FilterOptions['dateRange']): { start
 
 // Filter records by date range
 export const filterByDateRange = (
-  records: AuditRecord[],
+  records: Case[],
   dateRange: FilterOptions['dateRange']
-): AuditRecord[] => {
+): Case[] => {
   const resolvedRange = resolveDateRange(dateRange);
   if (!resolvedRange) return records;
 
   return records.filter(record => {
-    const recordDate = new Date(record.createdAt);
+    const recordDate = new Date(record.created_at);
     return isWithinInterval(recordDate, { start: resolvedRange.start, end: resolvedRange.end });
   });
 };
 
 // Filter records by status
 export const filterByStatus = (
-  records: AuditRecord[],
+  records: Case[],
   status: FilterOptions['status']
-): AuditRecord[] => {
+): Case[] => {
   if (!status || status === 'all') return records;
   return records.filter(record => record.status === status);
 };
 
 // Search records across multiple fields
 export const searchRecords = (
-  records: AuditRecord[],
+  records: Case[],
   query: string
-): AuditRecord[] => {
+): Case[] => {
   if (!query || !query.trim()) return records;
 
   const searchTerm = query.toLowerCase().trim();
   
   return records.filter(record => {
     return (
-      record.caseName.toLowerCase().includes(searchTerm) ||
-      record.panNumber.toLowerCase().includes(searchTerm) ||
-      record.caseNo.toLowerCase().includes(searchTerm) ||
-      record.assessmentYear.toLowerCase().includes(searchTerm) ||
-      record.createdBy.toLowerCase().includes(searchTerm)
+      record.case_name.toLowerCase().includes(searchTerm) ||
+      record.pan_number.toLowerCase().includes(searchTerm) ||
+      record.case_no.toLowerCase().includes(searchTerm) ||
+      record.assessment_year.toLowerCase().includes(searchTerm) ||
+      record.created_by.toLowerCase().includes(searchTerm)
     );
   });
 };
 
 // Apply all filters at once
 export const applyAllFilters = (
-  records: AuditRecord[],
+  records: Case[],
   filters: FilterOptions
-): AuditRecord[] => {
+): Case[] => {
   let filtered = [...records];
   
   // Apply date range filter
