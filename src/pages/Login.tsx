@@ -91,7 +91,7 @@ const Login = (): JSX.Element => {
     fetchRoles();
   }, [unit, role, toast]);
 
-  // --- Main Login Handler with REAL API ---
+  // --- FIXED Login Handler: VERIFIES credentials match selected unit/role ---
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -124,14 +124,38 @@ const Login = (): JSX.Element => {
         return;
       }
 
+      // ✅ CRITICAL CHECK: Verify the user's REAL unit/role matches selected unit/role
+      const realUnitId = data.unit_id;
+      const realRole = data.role;
+      const selectedUnitId = parseInt(unit);
+      
+      console.log('Verifying credentials:', {
+        selectedUnit: selectedUnitId,
+        selectedRole: role,
+        realUnit: realUnitId,
+        realRole: realRole
+      });
+
+      // 🔒 SECURITY CHECK: Only allow login if REAL credentials match selected unit/role
+      if (realUnitId !== selectedUnitId || realRole !== role) {
+        toast({
+          title: 'Access Denied',
+          description: 'Your credentials do not match the selected unit and role',
+          variant: 'destructive',
+        });
+        setLoading(false);
+        return;
+      }
+
       // Create user data from REAL API response
-     const userData: User = {
-  id: data.user_id,
-  username: data.username,
-  role: data.role,
-  unit_id: data.unit_id,
-  name: data.username
-};
+      const userData: User = {
+        id: data.user_id,
+        username: data.username,
+        role: data.role,
+        unit_id: data.unit_id,
+        name: data.username
+      };
+      
       console.log('User data to save:', userData);
 
       // Save token and user data to localStorage
@@ -167,7 +191,7 @@ const Login = (): JSX.Element => {
       const detail = err?.response?.data?.detail ?? err?.message;
       toast({
         title: 'Login failed',
-        description: detail || 'An unknown error occurred during login.',
+        description: detail || 'Invalid username or password',
         variant: 'destructive',
       });
     } finally {
